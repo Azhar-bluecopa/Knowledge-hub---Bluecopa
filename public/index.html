@@ -4827,6 +4827,12 @@ async function updateFeedbackStatus(id) {
           <span class="mc-drop-badge" style="background:rgba(220,38,38,.1);color:#dc2626;border:1px solid rgba(220,38,38,.25);">New</span>
         </div>
         <div class="mc-drop-divider"></div>
+        <div class="mc-drop-item" onclick="dwOpenPods();mcCloseBrowse()">
+          <div class="mc-drop-icon" style="background:rgba(56,189,248,.1);">🧩</div>
+          <div class="mc-drop-text"><div class="mc-drop-title">Delivery Pods</div><div class="mc-drop-sub">MIS · O2C · Data · R2R Pods</div></div>
+          <span class="mc-drop-badge mc-drop-live">Live</span>
+        </div>
+        <div class="mc-drop-divider"></div>
         <!-- Leadership Insights — only shown to approved users -->
         <div class="mc-drop-item" id="mcLiItem" onclick="liOpen();mcCloseBrowse()" style="display:none;">
           <div class="mc-drop-icon" style="background:rgba(201,162,39,.1);">👑</div>
@@ -5200,6 +5206,40 @@ async function updateFeedbackStatus(id) {
           <div class="dw-card-stat"><div class="dw-card-stat-n">🔗</div><div class="dw-card-stat-l">Portal</div></div>
           <div class="dw-card-stat"><div class="dw-card-stat-n">📊</div><div class="dw-card-stat-l">Analytics</div></div>
           <div class="dw-card-stat"><div class="dw-card-stat-n">✅</div><div class="dw-card-stat-l">Readiness</div></div>
+        </div>
+        <div class="dw-card-footer"><div class="dw-card-line"></div><div class="dw-card-arrow">→</div></div>
+      </div>
+
+      <div class="dw-section-sep"><span>Pods - Teams</span></div>
+
+      <!-- 10 Delivery Pods -->
+      <div class="dw-card" style="--cr:56,189,248;--fdur:4.2s;--fdel:1.2s;" onclick="dwOpenPods()">
+        <div class="dw-card-spin"></div>
+        <div class="dw-card-orb"></div>
+        <div class="dw-card-badge">● Live</div>
+        <span class="dw-card-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" style="display:block">
+            <circle cx="28" cy="28" r="25" fill="rgba(8,8,13,.85)" stroke="rgba(56,189,248,.3)" stroke-width="1.2"/>
+            <circle cx="20" cy="21" r="6" fill="rgba(56,189,248,.28)" stroke="rgba(125,211,252,.8)" stroke-width="1.4"/>
+            <circle cx="37" cy="21" r="6" fill="rgba(129,140,248,.28)" stroke="rgba(165,180,252,.8)" stroke-width="1.4"/>
+            <circle cx="20" cy="36" r="6" fill="rgba(122,232,180,.25)" stroke="rgba(167,243,208,.8)" stroke-width="1.4"/>
+            <circle cx="37" cy="36" r="6" fill="rgba(249,167,79,.25)" stroke="rgba(253,200,140,.8)" stroke-width="1.4"/>
+            <path d="M26 21h5M20 27v3M37 27v3M26 36h5" stroke="rgba(255,255,255,.35)" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div class="dw-card-num">10</div>
+        <div class="dw-card-name">Delivery Pods</div>
+        <div class="dw-card-desc">The Bluecopa Pods platform — nominations, skills, training, reusable assets and weekly updates for every Pod.</div>
+        <div class="dw-card-tags"><span class="dw-card-tag">MIS</span><span class="dw-card-tag">O2C</span><span class="dw-card-tag">Data</span><span class="dw-card-tag">R2R</span></div>
+        <div class="dw-card-features">
+          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Skill matrix &amp; training plans per Pod</div>
+          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Reusable assets &amp; weekly updates</div>
+          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Assessments &amp; Pod insights</div>
+        </div>
+        <div class="dw-card-stat-row">
+          <div class="dw-card-stat"><div class="dw-card-stat-n">4</div><div class="dw-card-stat-l">Pods</div></div>
+          <div class="dw-card-stat"><div class="dw-card-stat-n">🎯</div><div class="dw-card-stat-l">Skills</div></div>
+          <div class="dw-card-stat"><div class="dw-card-stat-n">📈</div><div class="dw-card-stat-l">Insights</div></div>
         </div>
         <div class="dw-card-footer"><div class="dw-card-line"></div><div class="dw-card-arrow">→</div></div>
       </div>
@@ -5765,6 +5805,7 @@ async function updateFeedbackStatus(id) {
 
 <!-- ══════════════ KPI FRAMEWORK OVERLAY (content built by kpis.js) ═══════ -->
 <div id="dwKpiOverlay" class="kp-overlay kp-hidden"></div>
+<div id="dwPodsOverlay" class="pd-ov pd-hidden"></div>
 
 <!-- ══════════════ ABOUT VIDEO OVERLAY ════════════════════════════════════ -->
 <div id="dwAboutOverlay">
@@ -7434,6 +7475,7 @@ async function updateFeedbackStatus(id) {
   <script src="/uat.js?v=68" defer></script>
   <script src="/ews.js?v=8" defer></script>
   <script src="/kpis.js?v=3" defer></script>
+  <script src="/pods.js?v=1" defer></script>
   <script>
   // Lazy-load courses.js (502 KB) only when Learning section first opens
   (function(){
