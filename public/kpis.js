@@ -52,7 +52,7 @@
   /* ---------- orbit diagram ---------- */
   function orbitSvg() {
     var cx = 380, cy = 310, R = 195, i, a, x, y, out = '';
-    out += '<svg class="kp-orbit-svg" viewBox="0 0 760 620" role="img" aria-label="Five pillars of the Delivery KPI Framework arranged around the overall performance rating">';
+    out += '<svg class="kp-orbit-svg" viewBox="0 0 760 620" role="img" aria-label="The five pillars of your Delivery KPIs arranged around you">';
     out += '<defs><radialGradient id="kpCore" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#f9a74f" stop-opacity=".55"/><stop offset=".6" stop-color="#e8c97a" stop-opacity=".14"/><stop offset="1" stop-color="#e8c97a" stop-opacity=".04"/></radialGradient></defs>';
     out += '<circle class="kp-ring-out" cx="' + cx + '" cy="' + cy + '" r="268" />';
     out += '<circle class="kp-ring-mid" cx="' + cx + '" cy="' + cy + '" r="' + R + '" />';
@@ -73,8 +73,8 @@
     out += '<circle class="kp-core-pulse" cx="' + cx + '" cy="' + cy + '" r="80"/>';
     out += '<circle class="kp-core-pulse p2" cx="' + cx + '" cy="' + cy + '" r="80"/>';
     out += '<circle class="kp-core" cx="' + cx + '" cy="' + cy + '" r="80"/>';
-    out += '<text class="kp-core-t1" x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle">DELIVERY</text>';
-    out += '<text class="kp-core-t2" x="' + cx + '" y="' + (cy + 17) + '" text-anchor="middle">PERFORMANCE</text>';
+    out += '<text class="kp-core-t1" x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle">YOU</text>';
+    out += '<text class="kp-core-t2" x="' + cx + '" y="' + (cy + 17) + '" text-anchor="middle">YOUR KPIs</text>';
     // nodes + labels
     for (i = 0; i < 5; i++) {
       var p = PILLARS[i];
@@ -100,13 +100,15 @@
     h += '<div class="kp-card-glow"></div><div class="kp-card-bignum" aria-hidden="true">' + p.n + '</div>';
     h += '<div class="kp-card-top"><div class="kp-card-ico">' + ico(p.icon) + '</div><span class="kp-card-pill">Pillar ' + p.n + '</span></div>';
     h += '<h3 class="kp-card-title">' + esc(p.title) + '</h3>';
-    h += '<div class="kp-lbl">What we look at</div><ul class="kp-chips">';
+    h += '<div class="kp-lbl">What you are measured on</div><ul class="kp-chips">';
     p.focus.forEach(function (f) { h += '<li>' + esc(f) + '</li>'; });
     h += '</ul>';
     if (p.extra) h += '<p class="kp-extra">' + esc(p.extra) + '</p>';
     h += '<div class="kp-meas"><div class="kp-lbl">Measured by</div><ul class="kp-meas-list">';
     p.measured.forEach(function (m) { h += '<li>' + esc(m) + '</li>'; });
-    h += '</ul></div></article>';
+    h += '</ul></div>';
+    h += '<div class="kp-you"><svg class="kp-you-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14"/></svg><div><div class="kp-you-k">Your result</div><div class="kp-you-v">Live tracking coming soon</div></div></div>';
+    h += '</article>';
     return h;
   }
 
@@ -119,43 +121,43 @@
     h += '<button class="kp-back" type="button" onclick="dwCloseKpis()">← Back to Home</button>';
     h += '<div class="kp-scroll" id="kpScroll">';
 
-    // hero
+    // hero (personalised on every open by personalize())
     h += '<header class="kp-hero">';
-    h += '<div class="kp-eyebrow"><span class="kp-eyebrow-dot"></span>// 03 · KPIs</div>';
-    h += '<h1 class="kp-title"><span class="kp-line"><span>Delivery KPI</span></span> <span class="kp-line"><span><em>Framework</em></span></span></h1>';
-    h += '<p class="kp-sub">Five pillars that define how Delivery performance is measured, reviewed and recognised.</p>';
+    h += '<div class="kp-me"><span class="kp-me-av" id="kpMeAv"></span><span class="kp-me-hi"><span id="kpMeGreet">Welcome</span>, <b id="kpMeFirst">there</b></span></div>';
+    h += '<h1 class="kp-title"><span class="kp-line"><span>Your Delivery</span></span> <span class="kp-line"><span><em>KPIs</em></span></span></h1>';
+    h += '<p class="kp-sub">Five pillars shape how your Delivery performance is measured, reviewed and recognised. This is your scorecard.</p>';
     h += '<div class="kp-stats">';
-    h += '<div class="kp-stat"><div class="kp-stat-n" data-to="5">0</div><div class="kp-stat-l">Pillars</div></div>';
+    h += '<div class="kp-stat kp-stat-me"><div class="kp-stat-who" id="kpMeName">Team member</div><div class="kp-stat-l" id="kpMeMail">Delivery Team</div></div>';
     h += '<div class="kp-stat-sep"></div>';
-    h += '<div class="kp-stat"><div class="kp-stat-n" data-to="2">0</div><div class="kp-stat-l">Lenses</div></div>';
+    h += '<div class="kp-stat"><div class="kp-stat-n" data-to="5">0</div><div class="kp-stat-l">Your pillars</div></div>';
     h += '<div class="kp-stat-sep"></div>';
-    h += '<div class="kp-stat"><div class="kp-stat-n" data-to="1">0</div><div class="kp-stat-l">Overall rating</div></div>';
+    h += '<div class="kp-stat"><div class="kp-stat-n kp-stat-q" id="kpQtr">Q1</div><div class="kp-stat-l">Current quarter</div></div>';
     h += '</div>';
     h += '<div class="kp-scrollcue" aria-hidden="true"><span></span></div>';
     h += '</header>';
 
     // orbit
     h += '<section class="kp-sec kp-orbit-sec kp-reveal" id="kpOrbitSec">';
-    h += '<div class="kp-sec-head"><div class="kp-sec-tag">The framework</div><h2 class="kp-h2">Five pillars. <em>One picture</em> of performance.</h2></div>';
+    h += '<div class="kp-sec-head"><div class="kp-sec-tag">Your framework</div><h2 class="kp-h2">Five pillars. <em>One picture</em> of your performance.</h2></div>';
     h += '<div class="kp-orbit">' + orbitSvg() + '</div>';
     h += '</section>';
 
     // pillars
     h += '<section class="kp-sec kp-pillars-sec">';
-    h += '<div class="kp-sec-head kp-reveal"><div class="kp-sec-tag">Inside each pillar</div><h2 class="kp-h2">What we look at, and <em>how it is measured.</em></h2></div>';
+    h += '<div class="kp-sec-head kp-reveal"><div class="kp-sec-tag">Your five pillars</div><h2 class="kp-h2">What you are measured on, and <em>how.</em></h2></div>';
     h += '<div class="kp-grid-cards" id="kpCards">';
     PILLARS.forEach(function (p, i) { h += cardHtml(p, i); });
     h += '</div></section>';
 
     // rating
     h += '<section class="kp-sec kp-rating-sec kp-reveal">';
-    h += '<div class="kp-sec-head"><div class="kp-sec-tag">How the rating comes together</div><h2 class="kp-h2">Results <em>and</em> behaviours, <span class="nowrap">together.</span></h2></div>';
+    h += '<div class="kp-sec-head"><div class="kp-sec-tag">Your overall rating</div><h2 class="kp-h2">How your rating <em>comes together.</em></h2></div>';
     h += '<div class="kp-rating">';
-    h += '<div class="kp-lens kp-lens-a"><div class="kp-lens-k">Quantitative</div><div class="kp-lens-t">KPI outcomes</div><p>Measurable results across delivery, learning, contribution and hygiene.</p></div>';
+    h += '<div class="kp-lens kp-lens-a"><div class="kp-lens-k">Quantitative</div><div class="kp-lens-t">KPI outcomes</div><p>Measurable results across your delivery, learning, contribution and hygiene.</p></div>';
     h += '<div class="kp-plus" aria-hidden="true"><span>+</span></div>';
-    h += '<div class="kp-lens kp-lens-b"><div class="kp-lens-k">Qualitative</div><div class="kp-lens-t">Manager assessment</div><p>The reporting manager’s read on behaviours, ownership and collaboration.</p></div>';
+    h += '<div class="kp-lens kp-lens-b"><div class="kp-lens-k">Qualitative</div><div class="kp-lens-t">Manager assessment</div><p>Your reporting manager’s read on your behaviours, ownership and collaboration.</p></div>';
     h += '<div class="kp-arrow" aria-hidden="true"><i></i></div>';
-    h += '<div class="kp-final"><div class="kp-final-k">Result</div><div class="kp-final-t">Overall performance rating</div></div>';
+    h += '<div class="kp-final"><div class="kp-final-k">Result</div><div class="kp-final-t">Your overall performance rating</div></div>';
     h += '</div></section>';
 
     h += '<footer class="kp-foot">Bluecopa · Delivery Wikipedia · 2026</footer>';
@@ -239,7 +241,7 @@
   }
 
   function countUp() {
-    root.querySelectorAll('.kp-stat-n').forEach(function (el) {
+    root.querySelectorAll('.kp-stat-n[data-to]').forEach(function (el) {
       var to = Number(el.getAttribute('data-to')); if (reduce) { el.textContent = to; return; }
       var t0 = performance.now(), dur = 900 + to * 120;
       (function tick(t) {
@@ -259,10 +261,38 @@
   }
   function stopTour() { if (tourTimer) { clearInterval(tourTimer); tourTimer = null; } }
 
+  /* ---------- personalisation ---------- */
+  function me() {
+    var u = {}; try { u = JSON.parse(localStorage.getItem('kb_user') || '{}') || {}; } catch (e) {}
+    var name = (u.name || '').trim();
+    var first = name ? name.split(/\s+/)[0] : '';
+    var initials = (u.initials || name.split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2) || '·').toUpperCase();
+    return { name: name, first: first, initials: initials, picture: u.picture || '', email: u.email || '' };
+  }
+  function personalize() {
+    var u = me(), hr = new Date().getHours();
+    var greet = hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening');
+    var set = function (id, t) { var el = document.getElementById(id); if (el) el.textContent = t; };
+    set('kpMeGreet', greet); set('kpMeFirst', u.first || 'there');
+    set('kpMeName', u.name || 'Team member'); set('kpMeMail', u.email || 'Delivery Team');
+    set('kpQtr', 'Q' + (Math.floor(new Date().getMonth() / 3) + 1) + ' \u2019' + String(new Date().getFullYear()).slice(2));
+    var av = document.getElementById('kpMeAv');
+    if (av) {
+      av.textContent = u.initials;
+      if (u.picture) {
+        var img = new Image(); img.referrerPolicy = 'no-referrer'; img.alt = '';
+        img.onload = function () { av.textContent = ''; av.appendChild(img); };
+        img.src = u.picture;
+      }
+    }
+    var core = root.querySelector('.kp-core-t1');
+    if (core) core.textContent = (u.first ? u.first.toUpperCase().slice(0, 10) : 'YOU');
+  }
+
   /* ---------- open / close ---------- */
   window.dwOpenKpis = function () {
     build(); if (!root) return;
-    particles();
+    personalize(); particles();
     root.classList.remove('kp-hidden');
     root.classList.remove('kp-play'); void root.offsetWidth; root.classList.add('kp-play');
     isOpen = true;
