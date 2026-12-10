@@ -27,6 +27,7 @@ html.dw-restoring #dwCover{display:block;position:fixed;top:0;left:0;right:0;bot
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Playfair+Display:wght@400;600&family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap">
   </noscript>
   <link rel="stylesheet" href="/style.css?v=106">
+  <link rel="stylesheet" href="/kpis.css?v=1">
   <link rel="stylesheet" href="/uat.css?v=28" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/ews.css?v=9" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="/uat.css?v=28"><link rel="stylesheet" href="/ews.css?v=9"></noscript>
@@ -4792,10 +4793,10 @@ async function updateFeedbackStatus(id) {
           <span class="mc-drop-badge mc-drop-live">Live</span>
         </div>
         <div class="mc-drop-divider"></div>
-        <div class="mc-drop-item" onclick="dwComingSoon('KPIs');mcCloseBrowse()">
+        <div class="mc-drop-item" onclick="dwOpenKpis();mcCloseBrowse()">
           <div class="mc-drop-icon" style="background:rgba(249,167,79,.1);">📊</div>
-          <div class="mc-drop-text"><div class="mc-drop-title">KPIs</div><div class="mc-drop-sub">Live delivery metrics</div></div>
-          <span class="mc-drop-badge mc-drop-soon">Soon</span>
+          <div class="mc-drop-text"><div class="mc-drop-title">KPIs</div><div class="mc-drop-sub">Delivery KPI framework</div></div>
+          <span class="mc-drop-badge">New</span>
         </div>
         <div class="mc-drop-item" onclick="dwGoEngagement();mcCloseBrowse()">
           <div class="mc-drop-icon" style="background:rgba(236,72,153,.1);">🌟</div>
@@ -5002,15 +5003,15 @@ async function updateFeedbackStatus(id) {
       <div class="dw-section-sep"><span>Pulse - People</span></div>
 
       <!-- 04 KPIs -->
-      <div class="dw-card" style="--cr:249,167,79;--fdur:4.5s;--fdel:1.5s;" onclick="dwComingSoon('KPIs')">
+      <div class="dw-card" style="--cr:249,167,79;--fdur:4.5s;--fdel:1.5s;" onclick="dwOpenKpis()">
         <div class="dw-card-spin"></div>
         <div class="dw-card-orb"></div>
         <div class="dw-info-btn" onclick="event.stopPropagation();dwToggleTip('tip03')" title="About this section">i</div>
         <div class="dw-tooltip" id="tip03">
           <div class="dw-tooltip-title">KPIs</div>
-          <div class="dw-tooltip-text">Delivery performance metrics that actually matter — velocity, quality, efficiency and team health indicators, all in one live dashboard. Compare period-over-period trends.</div>
+          <div class="dw-tooltip-text">The Delivery KPI Framework — five pillars covering project delivery &amp; client success, skill growth, manager rating, initiatives and operational hygiene, rated on both measurable outcomes and manager assessment.</div>
         </div>
-        <div class="dw-card-badge">◌ Coming Soon</div>
+        <div class="dw-card-badge">✦ New · Framework</div>
         <span class="dw-card-icon">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" style="display:block;">
             <!-- base line -->
@@ -5031,17 +5032,17 @@ async function updateFeedbackStatus(id) {
         </span>
         <div class="dw-card-num">04</div>
         <div class="dw-card-name">KPIs</div>
-        <div class="dw-card-desc">Delivery performance metrics — velocity, quality and team health, all live.</div>
-        <div class="dw-card-tags"><span class="dw-card-tag">Velocity</span><span class="dw-card-tag">Quality</span><span class="dw-card-tag">Team Health</span><span class="dw-card-tag">Efficiency</span></div>
+        <div class="dw-card-desc">The Delivery KPI Framework — five pillars that define how performance is measured, reviewed and recognised.</div>
+        <div class="dw-card-tags"><span class="dw-card-tag">Delivery</span><span class="dw-card-tag">Skills</span><span class="dw-card-tag">Contribution</span><span class="dw-card-tag">Hygiene</span></div>
         <div class="dw-card-features">
-          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Delivery velocity & throughput metrics</div>
-          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Quality & error rate tracking</div>
-          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Period-over-period trend comparison</div>
+          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Project delivery &amp; client success</div>
+          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Skill growth &amp; manager rating</div>
+          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Initiatives &amp; operational hygiene</div>
         </div>
         <div class="dw-card-stat-row">
-          <div class="dw-card-stat"><div class="dw-card-stat-n">10+</div><div class="dw-card-stat-l">KPI Metrics</div></div>
-          <div class="dw-card-stat"><div class="dw-card-stat-n">Live</div><div class="dw-card-stat-l">Dashboard</div></div>
-          <div class="dw-card-stat"><div class="dw-card-stat-n">⏳</div><div class="dw-card-stat-l">Coming Soon</div></div>
+          <div class="dw-card-stat"><div class="dw-card-stat-n">5</div><div class="dw-card-stat-l">Pillars</div></div>
+          <div class="dw-card-stat"><div class="dw-card-stat-n">2</div><div class="dw-card-stat-l">Lenses</div></div>
+          <div class="dw-card-stat"><div class="dw-card-stat-n">1</div><div class="dw-card-stat-l">Rating</div></div>
         </div>
         <div class="dw-card-footer"><div class="dw-card-line"></div><div class="dw-card-arrow">→</div></div>
       </div>
@@ -5761,6 +5762,9 @@ async function updateFeedbackStatus(id) {
 
   <div class="dw-cs-footer">Bluecopa · Delivery Wikipedia · 2026</div>
 </div>
+
+<!-- ══════════════ KPI FRAMEWORK OVERLAY (content built by kpis.js) ═══════ -->
+<div id="dwKpiOverlay" class="kp-overlay kp-hidden"></div>
 
 <!-- ══════════════ ABOUT VIDEO OVERLAY ════════════════════════════════════ -->
 <div id="dwAboutOverlay">
@@ -7429,6 +7433,7 @@ async function updateFeedbackStatus(id) {
 </script>
   <script src="/uat.js?v=68" defer></script>
   <script src="/ews.js?v=8" defer></script>
+  <script src="/kpis.js?v=1" defer></script>
   <script>
   // Lazy-load courses.js (502 KB) only when Learning section first opens
   (function(){
