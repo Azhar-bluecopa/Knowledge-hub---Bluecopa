@@ -36,16 +36,11 @@
 
   /* ───────── people ───────── */
   function prepare(raw, settings) {
-    const levelMap = (settings && settings.levelMap) || {};
-    const levels = (settings && settings.levels) || [];
-    const lname = r => (levels.find(l => l.rank === r) || {}).name || 'Unmapped';
     return raw.map(r => {
       const designation = standardizeDesignation(r.roleOriginal || r.designation) || 'Unspecified';
-      const rank = levelMap[designation] || 0;
       return {
         id: r.id, rev: r.rev, name: r.name || '', empId: r.empId || '', email: r.email || '',
         roleOriginal: r.roleOriginal || '', designation,
-        levelRank: rank, level: rank ? rank + ' · ' + lname(rank) : 'Unmapped',
         team: blankish(r.pod) ? UNASSIGNED : r.pod,
         customer: blankish(r.customer) ? UNASSIGNED : r.customer,
         project: blankish(r.project) ? '' : r.project,
@@ -167,12 +162,12 @@
   }
 
   /* ───────── slicing ───────── */
-  const FILTER_DIMS = { status: null, designation: 'designation', team: 'team', customer: 'customer', manager: 'manager', otc: 'otc', level: 'level', location: 'location' };
+  const FILTER_DIMS = { status: null, designation: 'designation', team: 'team', customer: 'customer', manager: 'manager', otc: 'otc', location: 'location' };
   function applyFilters(people, f, asOf) {
     const sel = (arr, v) => !arr || !arr.length || arr.includes(v);
     return people.filter(p => {
       if (f.status && f.status.length && !f.status.includes(statusOf(p, asOf))) return false;
-      for (const k of ['designation', 'team', 'customer', 'manager', 'otc', 'level', 'location']) if (!sel(f[k], p[k])) return false;
+      for (const k of ['designation', 'team', 'customer', 'manager', 'otc', 'location']) if (!sel(f[k], p[k])) return false;
       if (f.dojFrom && (!p.doj || p.doj < f.dojFrom)) return false;
       if (f.dojTo && (!p.doj || p.doj > f.dojTo)) return false;
       if (f.exitFrom && (!p.exitDate || p.exitDate < f.exitFrom)) return false;
@@ -275,7 +270,6 @@
     const noReason = exited.filter(p => !p.exitReason && p.exitType !== 'Internal Movement'); if (noReason.length) push('input', 'Exit reason missing for ' + noReason.length + ' leavers', 'Reasons drive the attrition-reason analysis.', nm(noReason));
     const nj = people.filter(p => p.notJoined); if (nj.length) push('info', nj.length + ' record(s) marked “Not Joined”', 'Excluded from headcount, joiners and attrition.', nm(nj));
     const noDoj = people.filter(p => !p.doj && !p.notJoined); if (noDoj.length) push('input', 'Date of joining missing for ' + noDoj.length, 'These people cannot be counted in headcount until a joining date is entered.', nm(noDoj));
-    const unmapped = [...new Set(people.filter(p => !p.levelRank).map(p => p.designation))]; if (unmapped.length) push('input', unmapped.length + ' designation(s) have no organisational level', 'Assign a level in Data & Methodology → Level mapping.', unmapped);
     const early = exited.filter(p => p.effectiveLwd && p.effectiveLwd > p.exitDate); if (early.length) push('info', early.length + ' people left before their official last working day', 'Their exit is counted on the actual left date (asset return), matching the tracker. Official LWD is kept on the record.', nm(early));
     const resolve = makeResolver(people), ext = new Set();
     for (const p of people) for (const k of ['manager', 'otc']) { const v = p[k]; if (v !== UNASSIGNED && !resolve(v)) ext.add(v); }
