@@ -7,8 +7,9 @@
  *    This module ignores that header completely. Every request must carry a Google ID token
  *    (`Authorization: Bearer <token>`); the token's signature is verified against Google's public keys,
  *    and its audience, issuer, expiry, verified-email and Workspace domain are all checked.
- *  - Only emails in ORG_OWNERS may pass. It is NOT tied to the wiki's admin list, so other admins get 403.
- *    To authorise someone else, set the ORG_DETAILS_OWNERS env var (comma separated) — nothing else grants access.
+ *  - Only owners (ORG_DETAILS_OWNERS env, default the wiki owner) and people an owner has explicitly added to the access
+ *    list may pass. It is NOT tied to the wiki's admin list, so other admins get 403. Only an owner can change the
+ *    access list; people on it are read-only "viewers" or "editors" and can never grant access to anyone else.
  *  - Data lives in its own Mongo collections (org_people / org_settings / org_audit), never in the shared
  *    wiki document, so it is not part of the wiki's normal reads, caches or admin export.
  *  - Employee records are never deleted (history is kept). Every read of the data set and every change is audit-logged.
@@ -21,6 +22,7 @@ const HOSTED_DOMAIN = 'bluecopa.com';
 const CERTS_URL = process.env.ORG_JWKS_URL || 'https://www.googleapis.com/oauth2/v3/certs';
 const OWNERS = (process.env.ORG_DETAILS_OWNERS || 'azhar.m@bluecopa.com')
   .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const ACCESS_ROLES = ['viewer', 'editor'];
 
 /* ───────────────────────── Google ID-token verification ───────────────────────── */
 let certCache = { keys: new Map(), fetchedAt: 0 };
@@ -183,6 +185,34 @@ function makeStore(getDb) {
       const c = col('org_settings');
       if (c) await c.updateOne({ _id: 'main' }, { $set: s }, { upsert: true }); else mem.settings = { ...(mem.settings || {}), ...s };
     },
+    /* Access list: people the owner has granted access to. Each change is a single atomic Mongo operation. */
+    async accessList() {
+      const c = col('org_settings');
+      if (c) { const r = await c.findOne({ _id: 'main' }, { projection: { access: 1 } }); return (r && r.access) || []; }
+      return (mem.settings && mem.settings.access) || [];
+    },
+    async accessAdd(entry) {
+      const c = col('org_settings');
+      if (c) {
+        await c.updateOne({ _id: 'main' }, { $setOnInsert: { createdAt: entry.addedAt } }, { upsert: true });
+        const r = await c.updateOne({ _id: 'main', 'access.email': { $ne: entry.email } }, { $push: { access: entry } });
+        return r.modifiedCount === 1;
+      }
+      mem.settings = mem.settings || {}; mem.settings.access = mem.settings.access || [];
+      if (mem.settings.access.some(a => a.email === entry.email)) return false;
+      mem.settings.access.push({ ...entry }); return true;
+    },
+    async accessSetRole(email, role) {
+      const c = col('org_settings');
+      if (c) { const r = await c.updateOne({ _id: 'main', 'access.email': email }, { $set: { 'access.$.role': role } }); return r.matchedCount === 1; }
+      const a = ((mem.settings || {}).access || []).find(x => x.email === email); if (!a) return false; a.role = role; return true;
+    },
+    async accessRemove(email) {
+      const c = col('org_settings');
+      if (c) { const r = await c.updateOne({ _id: 'main', 'access.email': email }, { $pull: { access: { email } } }); return r.modifiedCount === 1; }
+      const s = mem.settings; if (!s || !s.access) return false;
+      const n = s.access.length; s.access = s.access.filter(x => x.email !== email); return s.access.length < n;
+    },
     async log(entry) {
       const e = { ts: new Date().toISOString(), ...entry };
       try {
@@ -208,26 +238,84 @@ function createOrgRouter({ getDb }) {
     next();
   });
 
-  // The only way in: a verified Google ID token belonging to an owner. The x-user-email header is never consulted.
-  async function requireOwner(req, res, next) {
+  // The only way in: a verified Google ID token belonging to an owner, or to someone the owner has granted access.
+  // The x-user-email header is never consulted. The access list is re-read on every request, so a revoke is immediate.
+  //   owner  = ORG_OWNERS env list: full access, and the only role that can manage who else has access
+  //   editor = may add/edit people, record exits, import and change level mapping
+  //   viewer = read-only
+  async function requireUser(req, res, next) {
     const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
     if (!m) return res.status(401).json({ error: 'verification_required' });
     let who;
     try { who = await verifyGoogleIdToken(m[1]); }
     catch (e) { return res.status(401).json({ error: 'verification_required' }); }
-    if (!OWNERS.includes(who.email)) {
+    let role = null;
+    if (OWNERS.includes(who.email)) role = 'owner';
+    else {
+      try { const g = (await store.accessList()).find(a => a.email === who.email); role = g && ACCESS_ROLES.includes(g.role) ? g.role : null; }
+      catch (e) { return res.status(503).json({ error: 'access_check_failed' }); }   // fail closed
+    }
+    if (!role) {
       store.log({ action: 'denied', actor: who.email, path: req.originalUrl.slice(0, 120) });
       return res.status(403).json({ error: 'restricted' });
     }
-    req.orgUser = who;
+    req.orgUser = who; req.orgRole = role;
     next();
   }
-  router.use(requireOwner);
+  router.use(requireUser);
+
+  const needOwner = (req, res, next) => req.orgRole === 'owner' ? next() : res.status(403).json({ error: 'owner_only' });
+  const needWrite = (req, res, next) => (req.orgRole === 'owner' || req.orgRole === 'editor') ? next() : res.status(403).json({ error: 'read_only' });
 
   const actor = req => req.orgUser.email;
   const keyOf = p => (p.empId || p.email || p.name || '').toLowerCase();
 
-  router.get('/session', (req, res) => res.json({ ok: true, email: req.orgUser.email, name: req.orgUser.name, exp: req.orgUser.exp }));
+  router.get('/session', (req, res) => res.json({ ok: true, email: req.orgUser.email, name: req.orgUser.name, exp: req.orgUser.exp, role: req.orgRole }));
+
+  /* ── Access management: owner only ── */
+  const normEmail = v => String(v == null ? '' : v).trim().toLowerCase().slice(0, 120);
+  const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+  const MAX_GRANTS = 100;
+
+  router.get('/access', needOwner, async (req, res) => {
+    try { res.json({ owners: OWNERS, members: await store.accessList(), domain: HOSTED_DOMAIN }); }
+    catch (e) { res.status(500).json({ error: 'load_failed' }); }
+  });
+
+  router.post('/access', needOwner, async (req, res) => {
+    try {
+      const email = normEmail(req.body && req.body.email), role = req.body && req.body.role ? String(req.body.role) : 'viewer';
+      if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Enter a valid email address' });
+      if (!email.endsWith('@' + HOSTED_DOMAIN)) return res.status(400).json({ error: 'Only @' + HOSTED_DOMAIN + ' email addresses can be given access' });
+      if (!ACCESS_ROLES.includes(role)) return res.status(400).json({ error: 'role must be viewer or editor' });
+      if (OWNERS.includes(email)) return res.status(409).json({ error: 'That person is already an owner' });
+      const list = await store.accessList();
+      if (list.length >= MAX_GRANTS) return res.status(400).json({ error: 'Access list is full (' + MAX_GRANTS + ')' });
+      const entry = { email, role, addedBy: actor(req), addedAt: new Date().toISOString() };
+      if (!(await store.accessAdd(entry))) return res.status(409).json({ error: 'That person already has access' });
+      store.log({ action: 'access-grant', actor: actor(req), name: email, detail: role });
+      res.json({ ok: true, member: entry });
+    } catch (e) { res.status(500).json({ error: 'save_failed' }); }
+  });
+
+  router.patch('/access/:email', needOwner, async (req, res) => {
+    try {
+      const email = normEmail(req.params.email), role = req.body && String(req.body.role || '');
+      if (!ACCESS_ROLES.includes(role)) return res.status(400).json({ error: 'role must be viewer or editor' });
+      if (!(await store.accessSetRole(email, role))) return res.status(404).json({ error: 'Not on the access list' });
+      store.log({ action: 'access-role', actor: actor(req), name: email, detail: role });
+      res.json({ ok: true });
+    } catch (e) { res.status(500).json({ error: 'save_failed' }); }
+  });
+
+  router.delete('/access/:email', needOwner, async (req, res) => {
+    try {
+      const email = normEmail(req.params.email);
+      if (!(await store.accessRemove(email))) return res.status(404).json({ error: 'Not on the access list' });
+      store.log({ action: 'access-revoke', actor: actor(req), name: email });
+      res.json({ ok: true });
+    } catch (e) { res.status(500).json({ error: 'save_failed' }); }
+  });
 
   router.get('/data', async (req, res) => {
     try {
@@ -239,7 +327,8 @@ function createOrgRouter({ getDb }) {
           levels: saved.levels || DEFAULT_LEVELS,
           levelMap: { ...DEFAULT_LEVEL_MAP, ...(saved.levelMap || {}) }
         },
-        serverDate: new Date().toISOString().slice(0, 10)
+        serverDate: new Date().toISOString().slice(0, 10),
+        role: req.orgRole
       });
     } catch (e) { res.status(500).json({ error: 'load_failed' }); }
   });
@@ -251,7 +340,7 @@ function createOrgRouter({ getDb }) {
       (p.email && x.email && x.email === p.email)));
   }
 
-  router.post('/people', async (req, res) => {
+  router.post('/people', needWrite, async (req, res) => {
     try {
       const { value, errors } = sanitizePerson(req.body || {}, { partial: false });
       if (errors.length) return res.status(400).json({ error: errors.join('; ') });
@@ -266,7 +355,7 @@ function createOrgRouter({ getDb }) {
     } catch (e) { res.status(500).json({ error: 'save_failed' }); }
   });
 
-  router.patch('/people/:id', async (req, res) => {
+  router.patch('/people/:id', needWrite, async (req, res) => {
     try {
       const cur = await store.person(req.params.id);
       if (!cur) return res.status(404).json({ error: 'not_found' });
@@ -286,7 +375,7 @@ function createOrgRouter({ getDb }) {
   });
 
   // Mark an employee as exited / moved. The record is kept; only exit fields are set.
-  router.post('/people/:id/exit', async (req, res) => {
+  router.post('/people/:id/exit', needWrite, async (req, res) => {
     try {
       const cur = await store.person(req.params.id);
       if (!cur) return res.status(404).json({ error: 'not_found' });
@@ -306,7 +395,7 @@ function createOrgRouter({ getDb }) {
   });
 
   // Undo an exit recorded by mistake (keeps the record, clears only the exit fields).
-  router.post('/people/:id/reinstate', async (req, res) => {
+  router.post('/people/:id/reinstate', needWrite, async (req, res) => {
     try {
       const cur = await store.person(req.params.id);
       if (!cur) return res.status(404).json({ error: 'not_found' });
@@ -318,7 +407,7 @@ function createOrgRouter({ getDb }) {
   });
 
   // Bulk import (from the Excel tracker, parsed in the owner's browser). Merge only — nothing is ever deleted.
-  router.post('/import', async (req, res) => {
+  router.post('/import', needWrite, async (req, res) => {
     try {
       const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows : null;
       if (!rows || !rows.length) return res.status(400).json({ error: 'No rows to import' });
@@ -351,7 +440,7 @@ function createOrgRouter({ getDb }) {
     } catch (e) { res.status(500).json({ error: 'import_failed' }); }
   });
 
-  router.put('/settings', async (req, res) => {
+  router.put('/settings', needWrite, async (req, res) => {
     try {
       const lm = req.body && req.body.levelMap;
       if (!lm || typeof lm !== 'object') return res.status(400).json({ error: 'levelMap required' });
@@ -366,7 +455,7 @@ function createOrgRouter({ getDb }) {
     } catch (e) { res.status(500).json({ error: 'save_failed' }); }
   });
 
-  router.get('/audit', async (req, res) => {
+  router.get('/audit', needOwner, async (req, res) => {
     try { res.json({ entries: await store.audit(Math.min(Number(req.query.limit) || 100, 500)) }); }
     catch (e) { res.status(500).json({ error: 'load_failed' }); }
   });

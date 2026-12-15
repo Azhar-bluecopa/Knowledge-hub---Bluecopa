@@ -16,7 +16,7 @@
     return { raw: [], people: [], settings: null, asOf: '', serverDate: '', view: 'overview', loaded: false,
       f: { status: [], designation: [], team: [], customer: [], manager: [], otc: [], level: [], location: [], dojFrom: '', dojTo: '', exitFrom: '', exitTo: '' },
       preset: 'tracked', cFrom: '', cTo: '', moves: false, hot: 'customer', treeLine: 'manager', open: {}, sort: { k: 'name', d: 1 }, page: 0, q: '',
-      mxRow: 'team', mxCol: 'designation', audit: null, anim: true };
+      mxRow: 'team', mxCol: 'designation', audit: null, access: null, role: 'viewer', anim: true };
   }
 
   /* ───────────── tiny helpers ───────────── */
@@ -35,6 +35,11 @@
   function getTok() { try { var t = JSON.parse(sessionStorage.getItem(TOK_KEY) || 'null'); if (t && t.jwt && t.exp * 1000 > Date.now() + 60000) return t.jwt; } catch (e) {} return null; }
   function setTok(jwt) { try { var p = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); sessionStorage.setItem(TOK_KEY, JSON.stringify({ jwt: jwt, exp: p.exp, email: p.email })); return p; } catch (e) { return null; } }
   function clearTok() { sessionStorage.removeItem(TOK_KEY); }
+  function tokEmail() { try { return String((JSON.parse(sessionStorage.getItem(TOK_KEY) || 'null') || {}).email || '').toLowerCase(); } catch (e) { return ''; } }
+  function isOwner() { return S.role === 'owner'; }
+  function canWrite() { return S.role === 'owner' || S.role === 'editor'; }
+  /* Remember (in this browser only) that this account has been let in, so the entry point shows for people the owner shared it with. Cosmetic: the server is the gate. */
+  function rememberAccess(on) { try { if (on) localStorage.setItem('kb_org_ok', tokEmail()); else localStorage.removeItem('kb_org_ok'); if (window.orgRefreshEntry) window.orgRefreshEntry(); } catch (e) {} }
   function api(path, opt) {
     opt = opt || {}; var tok = getTok();
     if (!tok) return Promise.reject({ status: 401 });
@@ -50,6 +55,7 @@
     root.innerHTML = '<div id="orgShell" style="display:flex;flex-direction:column;flex:1;min-height:0"></div><div class="org-tip" id="orgTip"></div><div class="org-toast" id="orgToast"></div>' +
       '<div class="org-scrim" id="orgScrim" data-act="closeLayers"></div><aside class="org-drawer" id="orgDrawer" aria-label="Employee details"></aside><div class="org-modal" id="orgModal" role="dialog" aria-modal="true"></div>';
     tipEl = $('#orgTip');
+    root.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'accEmail') { e.preventDefault(); addAccess(); } });
     root.addEventListener('click', onClick); root.addEventListener('change', onChange); root.addEventListener('input', onInput);
     root.addEventListener('mouseover', onTip); root.addEventListener('mousemove', moveTip); root.addEventListener('mouseout', function (e) { if (e.target.closest && e.target.closest('[data-tip]')) tipEl.style.display = 'none'; });
     ['mousemove', 'keydown', 'click', 'touchstart'].forEach(function (ev) { root.addEventListener(ev, bumpIdle, { passive: true }); });
@@ -81,14 +87,14 @@
   function shell(html) { $('#orgShell').innerHTML = html; }
   function barHTML(minimal) {
     return '<div class="org-bar"><button class="org-btn" data-act="back">← Back to Home</button>' +
-      '<div class="org-title">Organization Details <span class="org-lock">🔒 Private · Owner only</span></div>' +
-      (minimal ? '' : '<div class="org-tabs" role="tablist">' + [['overview', 'Overview'], ['analytics', 'Analytics'], ['structure', 'Structure'], ['people', 'People'], ['data', 'Data & Methodology']].map(function (t) { return '<button class="org-tab' + (S.view === t[0] ? ' on' : '') + '" role="tab" data-act="tab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>') +
+      '<div class="org-title">Organization Details <span class="org-lock">🔒 Private · Restricted access</span>' + (!minimal && S.role === 'viewer' ? '<span class="org-lock" style="margin-left:6px">👁 View only</span>' : '') + '</div>' +
+      (minimal ? '' : '<div class="org-tabs" role="tablist">' + [['overview', 'Overview'], ['analytics', 'Analytics'], ['structure', 'Structure'], ['people', 'People'], ['data', 'Data & Methodology']].concat(isOwner() ? [['access', 'Access']] : []).map(function (t) { return '<button class="org-tab' + (S.view === t[0] ? ' on' : '') + '" role="tab" data-act="tab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>') +
       '<div class="org-sp"></div>' +
-      (minimal ? '' : '<label class="org-asof">As of <input type="date" class="org-date" id="orgAsOf" value="' + esc(S.asOf) + '" max="2100-01-01"></label><button class="org-btn" data-act="export">⬇ Export CSV</button><button class="org-btn" data-act="lock" title="Clear data from this browser tab">🔒 Lock</button>') + '</div>';
+      (minimal ? '' : '<label class="org-asof">As of <input type="date" class="org-date" id="orgAsOf" value="' + esc(S.asOf) + '" max="2100-01-01"></label>' + (canWrite() ? '<button class="org-btn" data-act="export">⬇ Export CSV</button>' : '') + '<button class="org-btn" data-act="lock" title="Clear data from this browser tab">🔒 Lock</button>') + '</div>';
   }
   function gateScreen(kind, msg) {
     var inner; wipe();
-    if (kind === 'restricted') inner = '<div class="ic">⛔</div><h2>This area is restricted</h2><p>' + esc(msg || 'Organization Details is private to its owner. Your account is not authorised.') + '</p><button class="org-btn" data-act="back">← Back to Home</button>';
+    if (kind === 'restricted') inner = '<div class="ic">⛔</div><h2>This area is restricted</h2><p>' + esc(msg || 'Organization Details is private. Your account has not been given access — ask the owner to add you.') + '</p><button class="org-btn" data-act="back">← Back to Home</button>';
     else if (kind === 'error') inner = '<div class="ic">⚠️</div><h2>Could not load</h2><p>' + esc(msg || 'Something went wrong.') + '</p><button class="org-btn pri" data-act="retry">Try again</button>';
     else inner = '<div class="ic">🔐</div><h2>Confirm it’s you</h2><p>This workspace holds confidential employee information. Verify with your Bluecopa Google account to continue — the server checks your identity every time.</p><div id="orgGsi" style="min-height:44px"></div><div class="org-err" id="orgGateErr">' + esc(msg || '') + '</div>';
     shell(barHTML(true) + '<div class="org-gate"><div class="org-gatebox">' + inner + '</div></div>');
@@ -112,15 +118,15 @@
     shell(barHTML(true) + '<div class="org-loading"><div class="org-spin"></div></div>');
     Promise.resolve(E || loadScript('/org-engine.js?v=1').then(function () { E = window.OrgEngine; }))
       .then(function () { E = E || window.OrgEngine; return api('/data'); })
-      .then(function (d) { setData(d); renderAll(); })
+      .then(function (d) { setData(d); rememberAccess(true); renderAll(); })
       .catch(function (e) {
         if (e && e.status === 401) { clearTok(); return gateScreen('verify', 'Your verification expired. Please verify again.'); }
-        if (e && e.status === 403) return gateScreen('restricted');
+        if (e && e.status === 403) { rememberAccess(false); return gateScreen('restricted'); }
         gateScreen('error', (e && e.message) || 'Could not load data.');
       });
   }
   function setData(d) {
-    S.raw = d.people || []; S.settings = d.settings; S.serverDate = d.serverDate || today();
+    S.role = d.role || 'viewer'; S.raw = d.people || []; S.settings = d.settings; S.serverDate = d.serverDate || today();
     if (!S.asOf) S.asOf = S.serverDate;
     S.people = E.prepare(S.raw, S.settings); S.loaded = true;
   }
@@ -143,7 +149,12 @@
 
   /* ───────────── render shell ───────────── */
   function renderAll() {
-    if (!S.people.length) { return shell(barHTML(true) + '<div class="org-main"><div class="org-wrap"><div class="org-empty"><div class="org-gatebox"><div class="ic">👥</div></div><h2>One-time setup</h2><p class="org-note" style="max-width:540px">Your organisation records start from the Resource Movement Tracker. Load it once and the whole module fills in — after that you add joiners, record exits and edit people right here, and the file is never needed again. It is read inside your browser; only the cleaned rows go to the private, owner-only store.</p><button class="org-btn pri" data-act="import">Load Resource Movement Tracker (.xlsx)</button></div></div></div>'); }
+    if (!S.people.length) {
+      var setup = canWrite()
+        ? '<h2>One-time setup</h2><p class="org-note" style="max-width:540px">Your organisation records start from the Resource Movement Tracker. Load it once and the whole module fills in — after that you add joiners, record exits and edit people right here, and the file is never needed again. It is read inside your browser; only the cleaned rows go to the private store.</p><button class="org-btn pri" data-act="import">Load Resource Movement Tracker (.xlsx)</button>'
+        : '<h2>No data yet</h2><p class="org-note" style="max-width:540px">The workforce data has not been loaded yet. Please check back later.</p>';
+      return shell(barHTML(true) + '<div class="org-main"><div class="org-wrap"><div class="org-empty"><div class="org-gatebox"><div class="ic">👥</div></div>' + setup + '</div></div></div>');
+    }
     derive();
     shell(barHTML(false) + slicersHTML() + '<div class="org-main" id="orgMain"><div class="org-wrap" id="orgWrap"></div></div>');
     renderView();
@@ -151,11 +162,12 @@
   function renderView() {
     derive();
     var v = S.view, w = $('#orgWrap'); if (!w) return;
-    w.innerHTML = '<div class="org-view">' + ({ overview: viewOverview, analytics: viewAnalytics, structure: viewStructure, people: viewPeople, data: viewData }[v] || viewOverview)() + '</div>';
+    w.innerHTML = '<div class="org-view">' + ({ overview: viewOverview, analytics: viewAnalytics, structure: viewStructure, people: viewPeople, data: viewData, access: viewAccess }[v] || viewOverview)() + '</div>';
     root.querySelectorAll('.org-tab').forEach(function (t) { t.classList.toggle('on', t.dataset.v === v); });
     var c = $('#orgCount'); if (c) c.textContent = fmt(D.f.length) + ' of ' + fmt(S.people.length) + ' people';
     updateChips(); countUps(); S.anim = false;
-    if (v === 'data' && !S.audit) loadAudit();
+    if (v === 'data' && !S.audit && isOwner()) loadAudit();
+    if (v === 'access' && !S.access && isOwner()) loadAccess();
   }
   function countUps() {
     root.querySelectorAll('[data-to]').forEach(function (el) {
@@ -409,7 +421,7 @@
       var st = E.statusOf(p, asOf), gone = st === 'Exited' || st === 'Moved Internally', t = E.tenureMonths(p, asOf);
       return '<tr class="clk' + (gone ? ' gone' : '') + '" data-act="open" data-id="' + esc(p.id) + '"><td><div class="nmcell"><span class="org-av" style="background:' + (gone ? '#3b4157' : LVL_COL[p.levelRank] || LVL_COL[0]) + '">' + esc(initials(p.name)) + '</span><div>' + esc(p.name) + '<small>' + esc(p.empId || 'no ID') + '</small></div></div></td><td' + (p.roleOriginal && p.roleOriginal !== p.designation ? ' title="Original: ' + esc(p.roleOriginal) + '"' : '') + '>' + esc(p.designation) + '</td><td>' + esc(p.level) + '</td><td>' + esc(p.team) + '</td><td>' + esc(p.customer) + '</td><td>' + esc(p.manager) + '</td><td>' + esc(p.otc) + '</td><td>' + esc(p.location) + '</td><td>' + fdate(p.doj) + '</td><td class="num">' + (t == null ? '—' : t < 12 ? Math.round(t) + ' mo' : (t / 12).toFixed(1) + ' y') + '</td><td>' + statusPill(st) + '</td><td>' + fdate(p.exitDate) + '</td></tr>';
     }).join('');
-    return '<div class="org-panel"><div class="org-ph" style="flex-wrap:wrap"><h3>People register <small style="margin-left:8px">history is kept — nobody is ever deleted</small></h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="search" class="org-select" id="orgQ" placeholder="Search name, ID, email…" value="' + esc(S.q) + '" style="min-width:230px"><button class="org-btn pri" data-act="add">＋ Add employee</button><button class="org-btn dng" data-act="exitnew">Record an exit</button></div></div>' +
+    return '<div class="org-panel"><div class="org-ph" style="flex-wrap:wrap"><h3>People register <small style="margin-left:8px">history is kept — nobody is ever deleted</small></h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="search" class="org-select" id="orgQ" placeholder="Search name, ID, email…" value="' + esc(S.q) + '" style="min-width:230px">' + (canWrite() ? '<button class="org-btn pri" data-act="add">＋ Add employee</button><button class="org-btn dng" data-act="exitnew">Record an exit</button>' : '') + '</div></div>' +
       '<div class="org-tw" style="max-height:calc(100vh - 330px)"><table class="org-t" style="min-width:1250px"><thead><tr>' + th + '</tr></thead><tbody>' + (body || '<tr><td colspan="12" style="text-align:center;color:var(--mu);padding:30px">No people match these filters.</td></tr>') + '</tbody></table></div>' +
       '<div class="org-pager"><span>' + fmt(rows.length) + ' people</span><button class="org-btn" data-act="pg" data-d="-1"' + (S.page ? '' : ' disabled') + '>‹ Prev</button><span>Page ' + (S.page + 1) + ' / ' + pages + '</span><button class="org-btn" data-act="pg" data-d="1"' + (S.page + 1 < pages ? '' : ' disabled') + '>Next ›</button></div></div>';
   }
@@ -420,16 +432,75 @@
     S.people.forEach(function (p) { var k = (p.roleOriginal || '(blank)') + '→' + p.designation; std[k] = std[k] || { o: p.roleOriginal || '(blank)', s: p.designation, n: 0 }; std[k].n++; des[p.designation] = p.levelRank; });
     var stdRows = Object.keys(std).map(function (k) { return std[k]; }).sort(function (a, b) { return a.s.localeCompare(b.s) || b.n - a.n; });
     var lv = S.settings.levels || [];
-    var map = Object.keys(des).sort().map(function (d) { return '<tr><td>' + esc(d) + '</td><td><select class="org-select" data-lm="' + esc(d) + '"><option value="0"' + (!des[d] ? ' selected' : '') + '>Unmapped</option>' + lv.map(function (l) { return '<option value="' + l.rank + '"' + (des[d] === l.rank ? ' selected' : '') + '>' + l.rank + ' · ' + esc(l.name) + '</option>'; }).join('') + '</select></td></tr>'; }).join('');
+    var map = Object.keys(des).sort().map(function (d) { return '<tr><td>' + esc(d) + '</td><td><select class="org-select" data-lm="' + esc(d) + '"' + (canWrite() ? '' : ' disabled') + '><option value="0"' + (!des[d] ? ' selected' : '') + '>Unmapped</option>' + lv.map(function (l) { return '<option value="' + l.rank + '"' + (des[d] === l.rank ? ' selected' : '') + '>' + l.rank + ' · ' + esc(l.name) + '</option>'; }).join('') + '</select></td></tr>'; }).join('');
     var aud = S.audit ? '<div class="org-tw" style="max-height:300px"><table class="org-t" style="min-width:520px"><thead><tr><th>When</th><th>Action</th><th>Who</th><th>Detail</th></tr></thead><tbody>' + S.audit.map(function (a) { return '<tr><td class="org-mono">' + esc((a.ts || '').replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(a.action) + '</td><td>' + esc(a.actor || '') + '</td><td>' + esc(a.name || (a.rows ? a.rows + ' rows (' + a.inserted + ' new, ' + a.updated + ' updated)' : '') || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="org-note">Loading…</div>';
     return '<div class="org-grid">' + panel('c7', 'Data gaps that need your input', issues.filter(function (i) { return i.sev === 'input'; }).length + ' to resolve', '<div class="org-dq">' + issues.map(function (i) { return '<details class="org-dqi"><summary><span class="tag ' + i.sev + '">' + (i.sev === 'input' ? 'Needs input' : 'FYI') + '</span>' + esc(i.title) + '</summary><p>' + esc(i.detail) + '</p>' + (i.list.length ? '<div class="org-cloud" style="padding:0">' + i.list.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('') + '</div>' : '') + '</details>'; }).join('') + '</div>') +
       panel('c5', 'Methodology', '', '<div class="org-note" style="display:flex;flex-direction:column;gap:9px"><div><b style="color:#fff">Attrition %</b> = exits during the period ÷ average headcount × 100. Average headcount is the mean of each month’s (opening + closing) ÷ 2.</div><div><b style="color:#fff">Exit date</b> is the actual left date (asset return) when earlier than the official last working day, matching the tracker. Internal moves are shown separately and only count as exits if you switch them on.</div><div><b style="color:#fff">Headcount</b> on any date = joined on/before it and not yet left. Not-joined records are excluded.</div><div><b style="color:#fff">MoM / QoQ / YoY</b> compare the latest <i>complete</i> month / fiscal quarter (Apr–Mar) / same month last year with its predecessor. Comparisons that reach before exit records begin are marked n/a rather than guessed.</div><div><b style="color:#fff">Annualised</b> = period attrition × 12 ÷ months covered — a run-rate, not a forecast.</div><div><b style="color:#fff">Designations</b> have numeric suffixes and bracketed abbreviations removed (e.g. “Delivery Lead 2” → “Delivery Lead”); the original is kept on each record.</div></div>') +
       panel('c6', 'Designation standardisation', stdRows.filter(function (r) { return r.o !== r.s; }).length + ' variants merged', '<div class="org-tw" style="max-height:320px"><table class="org-t" style="min-width:420px"><thead><tr><th>As entered</th><th>Standardised</th><th class="num">People</th></tr></thead><tbody>' + stdRows.map(function (r) { return '<tr><td>' + esc(r.o) + '</td><td>' + (r.o !== r.s ? '<span style="color:var(--acc2)">' + esc(r.s) + '</span>' : esc(r.s)) + '</td><td class="num">' + r.n + '</td></tr>'; }).join('') + '</tbody></table></div>') +
-      panel('c6', 'Level mapping', 'editable', '<div class="org-tw" style="max-height:260px"><table class="org-t" style="min-width:360px"><thead><tr><th>Designation</th><th>Organisational level</th></tr></thead><tbody>' + map + '</tbody></table></div><div style="margin-top:10px;display:flex;gap:10px;align-items:center"><button class="org-btn pri" data-act="savelevels">Save level mapping</button><span class="org-note">Applies to every view immediately.</span></div>') +
-      panel('c12', 'Data source', 'optional', '<div class="org-note" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span style="flex:1;min-width:260px">People are managed in the <b style="color:#fff">People</b> tab. Only use this to bulk-update from a newer Resource Movement Tracker — existing people are updated, new ones added, nobody is deleted.</span><button class="org-btn" data-act="import">⬆ Bulk update from Excel</button></div>') +
-      panel('c12', 'Access & change log', 'who looked, who changed what', aud) + '</div>';
+      panel('c6', 'Level mapping', 'editable', '<div class="org-tw" style="max-height:260px"><table class="org-t" style="min-width:360px"><thead><tr><th>Designation</th><th>Organisational level</th></tr></thead><tbody>' + map + '</tbody></table></div><div style="margin-top:10px;display:flex;gap:10px;align-items:center">' + (canWrite() ? '<button class="org-btn pri" data-act="savelevels">Save level mapping</button><span class="org-note">Applies to every view immediately.</span>' : '<span class="org-note">Read-only for your access level.</span>') + '</div>') +
+      panel('c12', 'Data source', 'optional', '<div class="org-note" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span style="flex:1;min-width:260px">People are managed in the <b style="color:#fff">People</b> tab. Only use this to bulk-update from a newer Resource Movement Tracker — existing people are updated, new ones added, nobody is deleted.</span>' + (canWrite() ? '<button class="org-btn" data-act="import">⬆ Bulk update from Excel</button>' : '') + '</div>') +
+      (isOwner() ? panel('c12', 'Access & change log', 'who looked, who changed what', aud) : '') + '</div>';
   }
   function loadAudit() { api('/audit?limit=60').then(function (r) { S.audit = r.entries || []; if (S.view === 'data') renderView(); }).catch(function () { S.audit = []; }); }
+
+  /* ───────────── view: access (owner only — who else may open this module) ───────────── */
+  var SHARE_LINK = function () { return location.origin + '/#org-details'; };
+  function roleSelect(attrs, val) {
+    return '<select class="org-select" ' + attrs + '><option value="viewer"' + (val === 'viewer' ? ' selected' : '') + '>Viewer — read only</option><option value="editor"' + (val === 'editor' ? ' selected' : '') + '>Editor — can add &amp; edit people</option></select>';
+  }
+  function viewAccess() {
+    var a = S.access, me = tokEmail();
+    var form = '<div style="display:flex;flex-direction:column;gap:12px">' +
+      '<div class="org-note">Only people you add here can open Organization Details. They must sign in with their <b style="color:#fff">@bluecopa.com</b> Google account, and they can never give access to anyone else — only you can.</div>' +
+      '<div class="org-fld"><label for="accEmail">Email address</label><input id="accEmail" type="email" placeholder="name@bluecopa.com" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="org-fld"><label for="accRole">Access level</label>' + roleSelect('id="accRole"', 'viewer') + '<span class="hint"><b>Viewer</b> sees every dashboard and employee record but cannot change or export anything. <b>Editor</b> can also add people, record exits, import and export.</span></div>' +
+      '<div><button class="org-btn pri" data-act="accadd">Give access</button></div><div class="org-err" id="accErr"></div>' +
+      '<div class="org-note" style="border-top:1px solid var(--line);padding-top:12px">After adding someone, send them this link. It opens the module only for people on this list — anyone else sees “restricted”.<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><code class="org-mono" style="background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:6px 9px;color:var(--acc2);word-break:break-all">' + esc(SHARE_LINK()) + '</code><button class="org-btn" data-act="acccopy">Copy link</button></div></div>' +
+      '</div>';
+    var owners = (a ? a.owners : [me]).map(function (e) { return '<tr><td>' + esc(e) + (e === me ? ' <span class="org-note">(you)</span>' : '') + '</td><td><span class="org-pill Active">Owner</span></td><td class="org-note">Full access · the only role that can manage this list</td><td></td></tr>'; }).join('');
+    var members = !a ? '<tr><td colspan="4" class="org-note" style="padding:18px">Loading…</td></tr>'
+      : a.members.length ? a.members.slice().sort(function (x, y) { return x.email.localeCompare(y.email); }).map(function (m) {
+          return '<tr><td>' + esc(m.email) + '</td><td>' + roleSelect('data-accrole="' + esc(m.email) + '"', m.role) + '</td><td class="org-note">Added by ' + esc(m.addedBy || '—') + ' · ' + esc(fdate((m.addedAt || '').slice(0, 10))) + '</td><td style="text-align:right"><button class="org-btn dng" data-act="accrm" data-e="' + esc(m.email) + '">Remove</button></td></tr>';
+        }).join('')
+      : '<tr><td colspan="4" class="org-note" style="padding:18px">Nobody else has access yet.</td></tr>';
+    var list = '<div class="org-tw" style="max-height:calc(100vh - 300px)"><table class="org-t" style="min-width:640px"><thead><tr><th>Person</th><th>Access level</th><th>Details</th><th></th></tr></thead><tbody>' + owners + members + '</tbody></table></div>' +
+      '<div class="org-note" style="margin-top:10px">Removing someone or changing their level applies on their very next action. Every change here is recorded in the change log under Data &amp; Methodology.</div>';
+    return '<div class="org-grid">' + panel('c5', 'Give access', 'owner only', form) + panel('c7', 'Who can open this', a ? (1 + a.members.length) + ' people' : '', list) + '</div>';
+  }
+  function loadAccess() {
+    api('/access').then(function (r) { S.access = r; if (S.view === 'access') renderView(); })
+      .catch(function (e) { toast((e && e.message) || 'Could not load the access list'); });
+  }
+  function refreshAccess() { S.access = null; S.audit = null; loadAccess(); }
+  function addAccess() {
+    var em = $('#accEmail'), err = $('#accErr'); if (!em) return;
+    var email = em.value.trim().toLowerCase(), role = $('#accRole').value;
+    err.textContent = '';
+    if (!email) { err.textContent = 'Enter an email address.'; em.focus(); return; }
+    api('/access', { method: 'POST', body: { email: email, role: role } })
+      .then(function () { toast('Access given to ' + email); refreshAccess(); })
+      .catch(function (e) { err.textContent = (e && e.message) || 'Could not add this person.'; });
+  }
+  function setAccessRole(email, role) {
+    api('/access/' + encodeURIComponent(email), { method: 'PATCH', body: { role: role } })
+      .then(function () { toast(email + ' is now ' + (role === 'editor' ? 'an editor' : 'a viewer')); refreshAccess(); })
+      .catch(function (e) { toast((e && e.message) || 'Could not change access'); refreshAccess(); });
+  }
+  function removeAccess(btn) {
+    // two-click confirm (no native dialog): first click arms the button, second click removes
+    if (!btn.dataset.armed) {
+      btn.dataset.armed = '1'; btn.textContent = 'Click again to remove';
+      clearTimeout(btn._t); btn._t = setTimeout(function () { delete btn.dataset.armed; btn.textContent = 'Remove'; }, 4000); return;
+    }
+    var email = btn.dataset.e; btn.disabled = true;
+    api('/access/' + encodeURIComponent(email), { method: 'DELETE' })
+      .then(function () { toast('Access removed for ' + email); refreshAccess(); })
+      .catch(function (e) { toast((e && e.message) || 'Could not remove'); refreshAccess(); });
+  }
+  function copyLink() {
+    var l = SHARE_LINK();
+    (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(l) : Promise.reject()).then(function () { toast('Link copied'); }, function () { toast(l); });
+  }
 
   /* ───────────── drawer: detail / add / edit / exit ───────────── */
   function layer(on) { $('#orgScrim').classList.toggle('on', on); }
@@ -443,7 +514,7 @@
     var X = esc, kv = [['Employee ID', X(p.empId || '—')], ['Email', X(p.email || '—')], ['Designation', X(p.designation) + (p.roleOriginal && p.roleOriginal !== p.designation ? ' <span class="org-note">(entered as “' + X(p.roleOriginal) + '”)</span>' : '')], ['Level', X(p.level)], ['Team / POD', X(p.team)], ['Customer', X(p.customer) + (p.project ? ' · ' + X(p.project) : '')], ['Reports to', X(p.manager)], ['OTC manager', X(p.otc)], ['Location', X(p.location)], ['Skillset', X(p.skillset || '—')], ['Experience', p.totalExp == null ? '—' : X(p.totalExp + ' yrs' + (p.seniority ? ' · ' + p.seniority : ''))], ['Joined', X(fdate(p.doj))], ['Tenure', t == null ? '—' : X((t / 12).toFixed(1) + ' years (' + Math.round(t) + ' mo)')]];
     if (p.exitDate) kv = kv.concat([['Exit date', X(fdate(p.exitDate))], ['Official LWD', X(fdate(p.effectiveLwd))], ['Exit type', X(p.exitType || '—')], ['Reason', X(p.exitReason || '—')], ['Last designation', X(p.lastDesignation || p.designation)], ['Last team', X(p.lastTeam || p.team)]]);
     if (p.comments) kv.push(['Comments', X(p.comments)]);
-    openDrawer(drawerHead(esc(p.name), statusPill(st)) + '<div class="org-db"><dl class="org-kv">' + kv.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div><div class="org-df"><button class="org-btn" data-act="edit" data-id="' + esc(id) + '">Edit details</button>' + (p.exitDate ? '<button class="org-btn" data-act="reinstate" data-id="' + esc(id) + '">Undo exit</button>' : '<button class="org-btn dng" data-act="exitnew" data-id="' + esc(id) + '">Record exit</button>') + '</div>');
+    openDrawer(drawerHead(esc(p.name), statusPill(st)) + '<div class="org-db"><dl class="org-kv">' + kv.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div>' + (canWrite() ? '<div class="org-df"><button class="org-btn" data-act="edit" data-id="' + esc(id) + '">Edit details</button>' + (p.exitDate ? '<button class="org-btn" data-act="reinstate" data-id="' + esc(id) + '">Undo exit</button>' : '<button class="org-btn dng" data-act="exitnew" data-id="' + esc(id) + '">Record exit</button>') + '</div>' : ''));
   }
   function dl(id, vals) { return '<datalist id="' + id + '">' + vals.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>'; }
   function uniq(dim, raw) { var seen = {}; return S.raw.map(function (r) { return r[raw]; }).filter(function (v) { return v && !seen[v] && (seen[v] = 1); }).sort(); }
@@ -524,7 +595,7 @@
       case 'back': window.dwCloseOrg(); break;
       case 'retry': start(); break;
       case 'lock': lockNow(); toast('Locked'); break;
-      case 'tab': S.view = t.dataset.v; S.anim = true; renderView(); var mn = $('#orgMain'); if (mn) mn.scrollTop = 0; break;
+      case 'tab': S.view = (t.dataset.v === 'access' && !isOwner()) ? 'overview' : t.dataset.v; S.anim = true; renderView(); var mn = $('#orgMain'); if (mn) mn.scrollTop = 0; break;
       case 'ms': { var m = t.closest('.org-ms'), o = m.classList.contains('open'); root.querySelectorAll('.org-ms.open').forEach(function (x) { x.classList.remove('open'); }); if (!o) m.classList.add('open'); break; }
       case 'msclose': t.closest('.org-ms').classList.remove('open'); break;
       case 'msclear': { var mm = t.closest('.org-ms'); S.f[mm.dataset.dim] = []; mm.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = false; }); renderView(); break; }
@@ -549,6 +620,9 @@
       case 'doimport': doImport(); break;
       case 'export': exportCSV(); break;
       case 'savelevels': saveLevels(); break;
+      case 'accadd': addAccess(); break;
+      case 'accrm': removeAccess(t); break;
+      case 'acccopy': copyLink(); break;
       case 'closeLayers': closeLayers(); break;
     }
   }
@@ -564,6 +638,7 @@
     if (t.id === 'orgAsOf') { if (t.value) { S.asOf = t.value; renderAll(); } return; }
     var map = { orgDojFrom: 'dojFrom', orgDojTo: 'dojTo', orgExitFrom: 'exitFrom', orgExitTo: 'exitTo' }; if (map[t.id]) { S.f[map[t.id]] = t.value; S.page = 0; renderView(); return; }
     if (t.id === 'orgMxRow') { S.mxRow = t.value; renderView(); return; } if (t.id === 'orgMxCol') { S.mxCol = t.value; renderView(); return; }
+    if (t.matches('[data-accrole]')) { setAccessRole(t.dataset.accrole, t.value); return; }
     if (t.id === 'xWho') { var xp = person(t.value); if (xp) { $('#xDes').value = xp.designation; $('#xTeam').value = xp.team; $('#xCom').value = xp.comments || ''; } return; }
     if (t.id === 'fRole') { var h = $('#fRoleHint'); if (h) h.innerHTML = t.value ? 'Standardised: <b>' + esc(E.standardizeDesignation(t.value)) + '</b>' : ''; }
   }
