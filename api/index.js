@@ -49,6 +49,7 @@ app.use(express.json({ limit: '10mb' }));
 // ── Persistent store — MongoDB (primary) with data.json fallback ──────────────
 let mongoCol = null;
 let auditCol = null; // Separate collection for audit logs — avoids in-memory race conditions
+let orgDbHandle = null; // Mongo database handle for the owner-only Organization Details module (separate collections)
 let db = { articles: [], categories: [], settings: { siteTitle: 'KnowledgeHub', restrictions: { whoCanPost: 'admins_only' } }, nextId: 1 };
 
 function loadFileDB() {
@@ -248,6 +249,7 @@ function getDbInitPromise() {
           await client.connect();
           mongoCol  = client.db('knowledgehub').collection('store');
           auditCol  = client.db('knowledgehub').collection('audit_log'); // separate collection
+          orgDbHandle = client.db('knowledgehub');
           const doc = await mongoCol.findOne({ _id: 'main' });
           if (doc) {
             const { _id, ...data } = doc;
@@ -286,6 +288,9 @@ app.use(async (req, res, next) => {
 
 // Module-level promise used by UAT routes — pre-warms the DB on cold start
 const _dbReady = getDbInitPromise();
+
+// Organization Details — owner-only, Google-token verified (see api/org.js). Mounted early so nothing else can shadow it.
+app.use('/api/org', require('./org').createOrgRouter({ getDb: () => orgDbHandle }));
 
 function isAdmin(req) {
   const email = (req.headers['x-user-email'] || '').toLowerCase().trim();

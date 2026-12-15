@@ -17,3 +17,6 @@ update-article.js
 reset-password.js
 make-ppt.js
 .vercel
+
+# Local-only org data fallback
+.org-data.local.json

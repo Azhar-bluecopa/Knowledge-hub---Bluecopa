@@ -4839,6 +4839,12 @@ async function updateFeedbackStatus(id) {
           <div class="mc-drop-text"><div class="mc-drop-title" style="color:rgba(201,162,39,.95);">Leadership Insights</div><div class="mc-drop-sub">Executive command centre</div></div>
           <span class="mc-drop-badge" style="background:rgba(201,162,39,.1);color:rgba(201,162,39,.9);border:1px solid rgba(201,162,39,.25);">Private</span>
         </div>
+        <!-- Organization Details — owner only (entry hidden for everyone else; the server enforces access) -->
+        <div class="mc-drop-item org-entry" onclick="dwOpenOrg();mcCloseBrowse()" style="display:none;">
+          <div class="mc-drop-icon" style="background:rgba(155,135,245,.12);">🏛️</div>
+          <div class="mc-drop-text"><div class="mc-drop-title" style="color:#cdc3ff;">Organization Details</div><div class="mc-drop-sub">Workforce &amp; attrition analytics</div></div>
+          <span class="mc-drop-badge" style="background:rgba(155,135,245,.12);color:#cdc3ff;border:1px solid rgba(155,135,245,.3);">Private</span>
+        </div>
       </div>
     </div>
     <div class="mc-nav-right" style="margin-left:16px;">
@@ -5244,6 +5250,40 @@ async function updateFeedbackStatus(id) {
         <div class="dw-card-footer"><div class="dw-card-line"></div><div class="dw-card-arrow">→</div></div>
       </div>
 
+
+      <div class="dw-section-sep org-entry" style="display:none"><span>Confidential</span></div>
+
+      <!-- 11 Organization Details (owner only) -->
+      <div class="dw-card org-entry" style="--cr:155,135,245;--fdur:4.6s;--fdel:1.6s;display:none" onclick="dwOpenOrg()">
+        <div class="dw-card-spin"></div>
+        <div class="dw-card-orb"></div>
+        <div class="dw-card-badge">🔒 Private</div>
+        <span class="dw-card-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" style="display:block">
+            <circle cx="28" cy="28" r="25" fill="rgba(8,8,13,.85)" stroke="rgba(155,135,245,.35)" stroke-width="1.2"/>
+            <circle cx="28" cy="16" r="4.5" fill="rgba(155,135,245,.35)" stroke="rgba(205,195,255,.9)" stroke-width="1.4"/>
+            <circle cx="17" cy="36" r="4" fill="rgba(108,182,255,.3)" stroke="rgba(160,210,255,.85)" stroke-width="1.4"/>
+            <circle cx="28" cy="38" r="4" fill="rgba(94,224,160,.28)" stroke="rgba(160,240,200,.85)" stroke-width="1.4"/>
+            <circle cx="39" cy="36" r="4" fill="rgba(245,185,92,.28)" stroke="rgba(250,215,150,.85)" stroke-width="1.4"/>
+            <path d="M28 21v6M17 32v-3h22v3M28 27v7" stroke="rgba(255,255,255,.35)" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+          </svg>
+        </span>
+        <div class="dw-card-num">11</div>
+        <div class="dw-card-name">Organization Details</div>
+        <div class="dw-card-desc">A private view of the whole Delivery organisation — headcount, hierarchy, joiners, exits and attrition.</div>
+        <div class="dw-card-tags"><span class="dw-card-tag">Headcount</span><span class="dw-card-tag">Attrition</span><span class="dw-card-tag">Hierarchy</span></div>
+        <div class="dw-card-features">
+          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Monthly joins, exits &amp; net growth</div>
+          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>MoM / QoQ / YoY attrition</div>
+          <div class="dw-card-feature"><i class="dw-card-feature-icon">→</i>Org structure &amp; employee records</div>
+        </div>
+        <div class="dw-card-stat-row">
+          <div class="dw-card-stat"><div class="dw-card-stat-n">5</div><div class="dw-card-stat-l">Views</div></div>
+          <div class="dw-card-stat"><div class="dw-card-stat-n">8</div><div class="dw-card-stat-l">Slicers</div></div>
+          <div class="dw-card-stat"><div class="dw-card-stat-n">1</div><div class="dw-card-stat-l">Owner</div></div>
+        </div>
+        <div class="dw-card-footer"><div class="dw-card-line"></div><div class="dw-card-arrow">→</div></div>
+      </div>
     </div><!-- /dw-cards-grid -->
 
 
@@ -5806,6 +5846,7 @@ async function updateFeedbackStatus(id) {
 <!-- ══════════════ KPI FRAMEWORK OVERLAY (content built by kpis.js) ═══════ -->
 <div id="dwKpiOverlay" class="kp-overlay kp-hidden"></div>
 <div id="dwPodsOverlay" class="pd-ov pd-hidden"></div>
+<div id="dwOrgOverlay" class="org-ov org-hidden"></div>
 
 <!-- ══════════════ ABOUT VIDEO OVERLAY ════════════════════════════════════ -->
 <div id="dwAboutOverlay">
@@ -7476,6 +7517,7 @@ async function updateFeedbackStatus(id) {
   <script src="/ews.js?v=8" defer></script>
   <script src="/kpis.js?v=3" defer></script>
   <script src="/pods.js?v=1" defer></script>
+  <script src="/org-entry.js?v=1" defer></script>
   <script>
   // Lazy-load courses.js (502 KB) only when Learning section first opens
   (function(){
