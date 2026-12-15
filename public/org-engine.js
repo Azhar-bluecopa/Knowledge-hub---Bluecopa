@@ -224,7 +224,7 @@
         for (const p of people) {
           const pt = norm(p.name).split(' ');
           if (pt.length < 2 || pt[0] !== mt[0] || mt.length < 2) continue;
-          // "Shakti T" ⇄ "Shakti Tripathy": the register holds an abbreviated surname.
+          // "Asha K" ⇄ "Asha Kumar": the register may hold an abbreviated surname.
           if (pt[pt.length - 1].length <= 2 && mt[1].startsWith(pt[pt.length - 1])) c.push(p);
         }
         if (c.length === 1) hit = c[0];
