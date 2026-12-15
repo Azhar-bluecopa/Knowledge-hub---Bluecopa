@@ -84,7 +84,7 @@
       '<div class="org-title">Organization Details <span class="org-lock">🔒 Private · Owner only</span></div>' +
       (minimal ? '' : '<div class="org-tabs" role="tablist">' + [['overview', 'Overview'], ['analytics', 'Analytics'], ['structure', 'Structure'], ['people', 'People'], ['data', 'Data & Methodology']].map(function (t) { return '<button class="org-tab' + (S.view === t[0] ? ' on' : '') + '" role="tab" data-act="tab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>') +
       '<div class="org-sp"></div>' +
-      (minimal ? '' : '<label class="org-asof">As of <input type="date" class="org-date" id="orgAsOf" value="' + esc(S.asOf) + '" max="2100-01-01"></label><button class="org-btn" data-act="import">⬆ Import Excel</button><button class="org-btn" data-act="export">⬇ Export CSV</button><button class="org-btn" data-act="lock" title="Clear data from this browser tab">🔒 Lock</button>') + '</div>';
+      (minimal ? '' : '<label class="org-asof">As of <input type="date" class="org-date" id="orgAsOf" value="' + esc(S.asOf) + '" max="2100-01-01"></label><button class="org-btn" data-act="export">⬇ Export CSV</button><button class="org-btn" data-act="lock" title="Clear data from this browser tab">🔒 Lock</button>') + '</div>';
   }
   function gateScreen(kind, msg) {
     var inner; wipe();
@@ -143,7 +143,7 @@
 
   /* ───────────── render shell ───────────── */
   function renderAll() {
-    if (!S.people.length) { return shell(barHTML(false) + '<div class="org-main"><div class="org-wrap"><div class="org-empty"><div class="org-gatebox"><div class="ic">👥</div></div><h2>No workforce data yet</h2><p class="org-note" style="max-width:520px">Import your <b>Resource Movement Tracker</b> Excel file to build the organisation view. The file is read inside your browser; only the cleaned employee rows are sent to the private, owner-only store. Nothing is deleted on re-import — existing people are updated, new people are added.</p><button class="org-btn pri" data-act="import">⬆ Import Resource Movement Tracker (.xlsx)</button></div></div></div>'); }
+    if (!S.people.length) { return shell(barHTML(true) + '<div class="org-main"><div class="org-wrap"><div class="org-empty"><div class="org-gatebox"><div class="ic">👥</div></div><h2>One-time setup</h2><p class="org-note" style="max-width:540px">Your organisation records start from the Resource Movement Tracker. Load it once and the whole module fills in — after that you add joiners, record exits and edit people right here, and the file is never needed again. It is read inside your browser; only the cleaned rows go to the private, owner-only store.</p><button class="org-btn pri" data-act="import">Load Resource Movement Tracker (.xlsx)</button></div></div></div>'); }
     derive();
     shell(barHTML(false) + slicersHTML() + '<div class="org-main" id="orgMain"><div class="org-wrap" id="orgWrap"></div></div>');
     renderView();
@@ -426,6 +426,7 @@
       panel('c5', 'Methodology', '', '<div class="org-note" style="display:flex;flex-direction:column;gap:9px"><div><b style="color:#fff">Attrition %</b> = exits during the period ÷ average headcount × 100. Average headcount is the mean of each month’s (opening + closing) ÷ 2.</div><div><b style="color:#fff">Exit date</b> is the actual left date (asset return) when earlier than the official last working day, matching the tracker. Internal moves are shown separately and only count as exits if you switch them on.</div><div><b style="color:#fff">Headcount</b> on any date = joined on/before it and not yet left. Not-joined records are excluded.</div><div><b style="color:#fff">MoM / QoQ / YoY</b> compare the latest <i>complete</i> month / fiscal quarter (Apr–Mar) / same month last year with its predecessor. Comparisons that reach before exit records begin are marked n/a rather than guessed.</div><div><b style="color:#fff">Annualised</b> = period attrition × 12 ÷ months covered — a run-rate, not a forecast.</div><div><b style="color:#fff">Designations</b> have numeric suffixes and bracketed abbreviations removed (e.g. “Delivery Lead 2” → “Delivery Lead”); the original is kept on each record.</div></div>') +
       panel('c6', 'Designation standardisation', stdRows.filter(function (r) { return r.o !== r.s; }).length + ' variants merged', '<div class="org-tw" style="max-height:320px"><table class="org-t" style="min-width:420px"><thead><tr><th>As entered</th><th>Standardised</th><th class="num">People</th></tr></thead><tbody>' + stdRows.map(function (r) { return '<tr><td>' + esc(r.o) + '</td><td>' + (r.o !== r.s ? '<span style="color:var(--acc2)">' + esc(r.s) + '</span>' : esc(r.s)) + '</td><td class="num">' + r.n + '</td></tr>'; }).join('') + '</tbody></table></div>') +
       panel('c6', 'Level mapping', 'editable', '<div class="org-tw" style="max-height:260px"><table class="org-t" style="min-width:360px"><thead><tr><th>Designation</th><th>Organisational level</th></tr></thead><tbody>' + map + '</tbody></table></div><div style="margin-top:10px;display:flex;gap:10px;align-items:center"><button class="org-btn pri" data-act="savelevels">Save level mapping</button><span class="org-note">Applies to every view immediately.</span></div>') +
+      panel('c12', 'Data source', 'optional', '<div class="org-note" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span style="flex:1;min-width:260px">People are managed in the <b style="color:#fff">People</b> tab. Only use this to bulk-update from a newer Resource Movement Tracker — existing people are updated, new ones added, nobody is deleted.</span><button class="org-btn" data-act="import">⬆ Bulk update from Excel</button></div>') +
       panel('c12', 'Access & change log', 'who looked, who changed what', aud) + '</div>';
   }
   function loadAudit() { api('/audit?limit=60').then(function (r) { S.audit = r.entries || []; if (S.view === 'data') renderView(); }).catch(function () { S.audit = []; }); }
@@ -523,7 +524,7 @@
       case 'back': window.dwCloseOrg(); break;
       case 'retry': start(); break;
       case 'lock': lockNow(); toast('Locked'); break;
-      case 'tab': S.view = t.dataset.v; S.anim = true; renderView(); $('#orgMain').scrollTop = 0; break;
+      case 'tab': S.view = t.dataset.v; S.anim = true; renderView(); var mn = $('#orgMain'); if (mn) mn.scrollTop = 0; break;
       case 'ms': { var m = t.closest('.org-ms'), o = m.classList.contains('open'); root.querySelectorAll('.org-ms.open').forEach(function (x) { x.classList.remove('open'); }); if (!o) m.classList.add('open'); break; }
       case 'msclose': t.closest('.org-ms').classList.remove('open'); break;
       case 'msclear': { var mm = t.closest('.org-ms'); S.f[mm.dataset.dim] = []; mm.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = false; }); renderView(); break; }

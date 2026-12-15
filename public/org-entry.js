@@ -17,8 +17,8 @@
 
   function open() {
     if (!loading) loading = new Promise(function (res, rej) {
-      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/org.css?v=1'; document.head.appendChild(l);
-      var s = document.createElement('script'); s.src = '/org.js?v=1'; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/org.css?v=2'; document.head.appendChild(l);
+      var s = document.createElement('script'); s.src = '/org.js?v=2'; s.onload = res; s.onerror = rej; document.head.appendChild(s);
     });
     loading.then(function () { if (window.dwOpenOrg !== open) window.dwOpenOrg(); }).catch(function () { loading = null; });
   }
